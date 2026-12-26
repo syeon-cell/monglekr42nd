@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>42대 하얀구름 몽글몽국어교육과 업무 캘린더</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    html, body {
+      height: 100dvh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: 'Noto Sans KR', sans-serif;
+      background: linear-gradient(180deg, #e0f2fe 0%, #f0f9ff 45%, #ffffff 100%);
+      color: #111827;
+    }
+    .title-font {
+      font-family: 'Jua', 'Noto Sans KR', sans-serif;
+      letter-spacing: 0.02em;
+    }
+    .week-tasks-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .week-tasks-scroll::-webkit-scrollbar-thumb {
+      background: rgba(14, 165, 233, 0.35);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-[100dvh] overflow-hidden select-none">
+  <!-- 상단 헤더 -->
+  <header class="shrink-0 px-4 py-2.5 flex items-center justify-center bg-gradient-to-r from-sky-100 via-sky-50 to-sky-100 border-b border-sky-200">
+    <h1 class="title-font text-2xl sm:text-3xl text-slate-900 flex items-center gap-2">
+      <span>☁️</span>
+      <span>42대 하얀구름 몽글몽국어교육과 업무 캘린더</span>
+      <span>☁️</span>
+    </h1>
+  </header>
+
+  <!-- 메인 컨테이너 -->
+  <main class="flex-1 min-h-0 flex gap-3 p-3 overflow-hidden">
+    <!-- 좌측 부서 필터 사이드바 -->
+    <aside class="w-44 sm:w-48 shrink-0 flex flex-col bg-white/85 backdrop-blur rounded-2xl border border-sky-200 shadow-sm p-3 min-h-0 overflow-hidden">
+      <div class="flex items-center justify-between mb-2 shrink-0">
+        <span class="text-xs font-bold text-sky-900">부서별 필터</span>
+        <button id="clearFilterBtn" type="button" class="text-[11px] font-semibold text-sky-700 hover:text-sky-900 underline">
+          전체 보기
+        </button>
+      </div>
+      <div id="deptList" class="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-0.5"></div>
+    </aside>
+
+    <!-- 우측 캘린더 영역 -->
+    <section class="flex-1 min-w-0 flex flex-col bg-white/95 rounded-2xl border border-sky-200 shadow-sm overflow-hidden min-h-0">
+      <!-- 캘린더 상단 컨트롤 -->
+      <div class="shrink-0 px-4 py-2 flex items-center justify-between border-b border-sky-200 bg-sky-50/70">
+        <div class="flex items-center gap-2">
+          <button id="prevMonthBtn" type="button" class="w-8 h-8 rounded-full bg-sky-100 hover:bg-sky-200 disabled:opacity-40 disabled:cursor-not-allowed text-sky-900 font-bold flex items-center justify-center transition">
+            ◀
+          </button>
+          <h2 id="monthLabel" class="title-font text-xl text-slate-900 min-w-[116px] text-center">2026년 12월</h2>
+          <button id="nextMonthBtn" type="button" class="w-8 h-8 rounded-full bg-sky-100 hover:bg-sky-200 disabled:opacity-40 disabled:cursor-not-allowed text-sky-900 font-bold flex items-center justify-center transition">
+            ▶
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="syncStatusBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">연결 확인 중...</span>
+          <span class="text-[11px] font-medium text-sky-800 hidden sm:inline">날짜를 클릭·드래그하여 업무 추가</span>
+        </div>
+      </div>
+
+      <!-- 요일 헤더 -->
+      <div class="shrink-0 grid grid-cols-7 border-b border-sky-200 bg-sky-100/60 text-xs font-bold text-center py-1.5">
+        <div class="text-red-500">일</div>
+        <div class="text-slate-800">월</div>
+        <div class="text-slate-800">화</div>
+        <div class="text-slate-800">수</div>
+        <div class="text-slate-800">목</div>
+        <div class="text-slate-800">금</div>
+        <div class="text-blue-600">토</div>
+      </div>
+
+      <!-- 주별 그리드 -->
+      <div id="weeksWrap" class="flex-1 min-h-0 grid"></div>
+    </section>
+  </main>
+
+  <!-- 업무 추가/수정 모달 -->
+  <div id="taskModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl border border-sky-200 shadow-xl overflow-hidden">
+      <div class="px-5 py-3 bg-sky-50 border-b border-sky-200 flex items-center justify-between">
+        <h3 id="modalTitle" class="title-font text-lg text-slate-900">새 업무 추가</h3>
+        <button id="closeModalBtn" type="button" class="w-7 h-7 rounded-full hover:bg-sky-100 text-slate-600 font-bold flex items-center justify-center">
+          ✕
+        </button>
+      </div>
+
+      <form id="taskForm" class="p-5 space-y-3.5 select-text">
+        <div>
+          <label for="taskDeptSelect" class="block text-xs font-bold text-slate-700 mb-1">담당 부서</label>
+          <select id="taskDeptSelect" class="w-full rounded-lg border border-sky-200 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-300"></select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="taskStartInput" class="block text-xs font-bold text-slate-700 mb-1">시작일</label>
+            <input id="taskStartInput" type="date" min="2026-12-01" max="2027-12-31" class="w-full rounded-lg border border-sky-200 px-2.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-300" />
+          </div>
+          <div>
+            <label for="taskEndInput" class="block text-xs font-bold text-slate-700 mb-1">종료일</label>
+            <input id="taskEndInput" type="date" min="2026-12-01" max="2027-12-31" class="w-full rounded-lg border border-sky-200 px-2.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-300" />
+          </div>
+        </div>
+
+        <div>
+          <label for="taskTitleInput" class="block text-xs font-bold text-slate-700 mb-1">업무명</label>
+          <input id="taskTitleInput" type="text" placeholder="예: 국어과 방학 정기회의" class="w-full rounded-lg border border-sky-200 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-300" />
+        </div>
+
+        <!-- 매주 반복 일정 설정 (새 업무 추가 시 표시) -->
+        <div id="repeatSection" class="pt-1 border-t border-sky-100">
+          <label class="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+            <input id="repeatToggle" type="checkbox" class="rounded border-sky-300 text-sky-600 focus:ring-sky-400" />
+            <span>특정 기간 동안 매주 반복 일정으로 등록</span>
+          </label>
+          <div id="repeatOptions" class="hidden mt-2 p-2.5 rounded-lg bg-sky-50 border border-sky-100">
+            <p class="text-[11px] text-slate-600 mb-2">시작일~종료일 기간 중 선택한 요일마다 일정이 생성됩니다.</p>
+            <div id="repeatDowGroup" class="grid grid-cols-7 gap-1 text-center text-xs">
+              <label class="cursor-pointer bg-white border border-sky-200 rounded py-1"><input type="checkbox" value="0" class="mr-0.5" />일</label>
+              <label class="cursor-pointer bg-white border border-sky-200 rounded py-1"><input type="checkbox" value="1" class="mr-0.5" />월</label>
+              <label class="cursor-pointer bg-white border border-sky-200 rounded py-1"><input type="checkbox" value="2" class="mr-0.5" />화</label>
+              <label class="cursor-pointer bg-white border border-sky-200 rounded py-1"><input type="checkbox" value="3" class="mr-0.5" />수</label>
+              <label class="cursor-pointer bg-white border border-sky-200 rounded py-1"><input type="checkbox" value="4" class="mr-0.5" />목</label>
+              <label class="cursor-pointer bg-white border border-sky-200 rounded py-1"><input type="checkbox" value="5" class="mr-0.5" />금</label>
+              <label class="cursor-pointer bg-white border border-sky-200 rounded py-1"><input type="checkbox" value="6" class="mr-0.5" />토</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- 업무 완료 표시 토글 (수정 시 표시) -->
+        <div id="completeToggleWrap" class="hidden">
+          <button id="toggleCompleteBtn" type="button" class="w-full py-2 px-3 rounded-lg text-sm font-semibold border border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100 transition">
+            업무 완료 표시
+          </button>
+        </div>
+
+        <p id="modalError" class="hidden text-xs font-semibold text-red-600"></p>
+
+        <div class="flex items-center justify-between pt-2 border-t border-sky-100">
+          <button id="deleteTaskBtn" type="button" class="hidden px-3 py-2 rounded-lg text-xs font-semibold bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 transition">
+            삭제
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button id="cancelModalBtn" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+              취소
+            </button>
+            <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-sky-500 text-white hover:bg-sky-600 transition">
+              저장
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    (function () {
+      const appId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'monggeul-42-calendar';
+      let firebaseConfig = {
+        apiKey: "AIzaSyAlq6pS2XeVlnP-Jge6UWIrZO6-XaQfSTk",
+        authDomain: "mongle42nd.firebaseapp.com",
+        projectId: "mongle42nd",
+        storageBucket: "mongle42nd.firebasestorage.app",
+        messagingSenderId: "105386564418",
+        appId: "1:105386564418:web:706d6ae99f9e73ecaa06db",
+        measurementId: "G-9JF3B38SGG"
+      };
+      try {
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          firebaseConfig = typeof __firebase_config === 'string'
+            ? JSON.parse(__firebase_config)
+            : __firebase_config;
+        }
+      } catch (err) {
+        console.error('클라우드 설정 파싱 실패:', err);
+      }
+
+      let db = null;
+      let auth = null;
+      let currentUser = null;
+      let tasksColRef = null;
+      let unsubscribeTasks = null;
+      let isInitialSeeded = false;
+
+      // Allowed month range: 2026-12 ~ 2027-12
+      const MIN_MONTH = { year: 2026, month: 12 };
+      const MAX_MONTH = { year: 2027, month: 12 };
+
+      // 9 Departments + Academic with requested opacity rgba highlights
+      const DEPARTMENTS = [
+        { id: 1, name: '학부학', rgba: 'rgba(239, 68, 68, 0.30)' },
+        { id: 2, name: '총무부', rgba: 'rgba(249, 115, 22, 0.30)' },
+        { id: 3, name: '기획부', rgba: 'rgba(234, 179, 8, 0.30)' },
+        { id: 4, name: '학술부', rgba: 'rgba(132, 204, 22, 0.30)' },
+        { id: 5, name: '편집부', rgba: 'rgba(34, 197, 94, 0.30)' },
+        { id: 6, name: '문화체육부', rgba: 'rgba(56, 189, 248, 0.30)' },
+        { id: 7, name: '홍보부', rgba: 'rgba(59, 130, 246, 0.30)' },
+        { id: 8, name: '인권복지부', rgba: 'rgba(168, 85, 247, 0.30)' },
+        { id: 9, name: '전체 부서', rgba: 'rgba(236, 72, 153, 0.30)' },
+        { id: 10, name: '학사일정', rgba: 'rgba(0, 0, 0, 0.12)' }
+      ];
+
+      // Requested academic schedule ranges
+      const ACADEMIC_EVENTS = [
+        { start: '2027-01-22', end: '2027-01-22', title: '정시 모집 면접고사' },
+        { start: '2027-02-24', end: '2027-02-25', title: '2027학년도 입학식, OT, 새내기 새로배움터' },
+        { start: '2027-03-02', end: '2027-03-02', title: '2027학년도 제 1학기 개강' },
+        { start: '2027-04-05', end: '2027-04-16', title: '4학년 교육실습' },
+        { start: '2027-04-19', end: '2027-04-30', title: '3학년 교육실습(1)' },
+        { start: '2027-05-05', end: '2027-05-05', title: '어린이날' },
+        { start: '2027-05-15', end: '2027-05-15', title: '스승의 날' },
+        { start: '2027-05-18', end: '2027-05-19', title: '대동제' },
+        { start: '2027-06-18', end: '2027-06-18', title: '2027학년도 제 1학기 종강' },
+        { start: '2027-08-11', end: '2027-08-11', title: '2026학년도 후기 학위수여식' },
+        { start: '2027-09-01', end: '2027-09-01', title: '2027학년도 제 2학기 개강' },
+        { start: '2027-09-22', end: '2027-09-22', title: '체육대회' },
+        { start: '2027-09-27', end: '2027-10-08', title: '3학년 교육실습(2)' },
+        { start: '2027-10-18', end: '2027-10-29', title: '2학년 교육실습' },
+        { start: '2027-11-08', end: '2027-11-12', title: '1학년 교육실습' },
+        { start: '2027-11-25', end: '2027-11-26', title: '수시 모집 면접고사 기간(예정)' }
+      ];
+
+      function getSeedAcademicTasks() {
+        return ACADEMIC_EVENTS.map((ev, idx) => ({
+          id: `acad_${idx}`,
+          deptId: 10,
+          start: ev.start,
+          end: ev.end,
+          title: ev.title,
+          completed: false,
+          isAcademic: true
+        }));
+      }
+
+      // State
+      const LOCAL_STORAGE_KEY = 'monggeul_42_calendar_tasks_v1';
+      let currentYear = 2026;
+      let currentMonth = 12;
+      let selectedDeptIds = new Set();
+
+      function loadTasksLocal() {
+        try {
+          const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) return parsed;
+          }
+        } catch (err) {
+          console.error('로컬 불러오기 실패:', err);
+        }
+        return getSeedAcademicTasks();
+      }
+
+      function saveTasksLocal() {
+        try {
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(tasks));
+        } catch (err) {
+          console.error('로컬 저장 실패:', err);
+        }
+      }
+
+      let tasks = loadTasksLocal();
+      let editingTaskId = null;
+      let editingTaskCompleted = false;
+      let isDragging = false;
+      let dragStartIso = null;
+      let dragEndIso = null;
+
+      const deptListEl = document.getElementById('deptList');
+      const clearFilterBtn = document.getElementById('clearFilterBtn');
+      const prevMonthBtn = document.getElementById('prevMonthBtn');
+      const nextMonthBtn = document.getElementById('nextMonthBtn');
+      const monthLabelEl = document.getElementById('monthLabel');
+      const weeksWrapEl = document.getElementById('weeksWrap');
+      const taskModalEl = document.getElementById('taskModal');
+      const modalTitleEl = document.getElementById('modalTitle');
+      const taskFormEl = document.getElementById('taskForm');
+      const taskDeptSelectEl = document.getElementById('taskDeptSelect');
+      const taskStartInputEl = document.getElementById('taskStartInput');
+      const taskEndInputEl = document.getElementById('taskEndInput');
+      const taskTitleInputEl = document.getElementById('taskTitleInput');
+      const repeatSectionEl = document.getElementById('repeatSection');
+      const repeatToggleEl = document.getElementById('repeatToggle');
+      const repeatOptionsEl = document.getElementById('repeatOptions');
+      const repeatDowGroupEl = document.getElementById('repeatDowGroup');
+      const completeToggleWrapEl = document.getElementById('completeToggleWrap');
+      const toggleCompleteBtn = document.getElementById('toggleCompleteBtn');
+      const modalErrorEl = document.getElementById('modalError');
+      const deleteTaskBtn = document.getElementById('deleteTaskBtn');
+      const cancelModalBtn = document.getElementById('cancelModalBtn');
+      const closeModalBtn = document.getElementById('closeModalBtn');
+      const syncStatusBadge = document.getElementById('syncStatusBadge');
+
+      function setSyncStatus(text, isCloud = false) {
+        if (!syncStatusBadge) return;
+        syncStatusBadge.textContent = text;
+        syncStatusBadge.className = isCloud
+          ? 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800'
+          : 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+      }
+
+      async function saveTaskToCloud(task) {
+        saveTasksLocal();
+        if (!currentUser || !tasksColRef) return;
+        try {
+          await setDoc(doc(tasksColRef, task.id), task);
+        } catch (err) {
+          console.error('일정 저장 실패:', err);
+        }
+      }
+
+      async function deleteTaskFromCloud(taskId) {
+        saveTasksLocal();
+        if (!currentUser || !tasksColRef) return;
+        try {
+          await deleteDoc(doc(tasksColRef, taskId));
+        } catch (err) {
+          console.error('일정 삭제 실패:', err);
+        }
+      }
+
+      async function initCloudSync() {
+        if (!firebaseConfig) {
+          setSyncStatus('로컬 저장 모드', false);
+          renderCalendar();
+          return;
+        }
+        try {
+          const app = initializeApp(firebaseConfig);
+          auth = getAuth(app);
+          db = getFirestore(app);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            const cred = await signInWithCustomToken(auth, __initial_auth_token);
+            currentUser = cred.user;
+          } else {
+            const cred = await signInAnonymously(auth);
+            currentUser = cred.user;
+          }
+
+          if (!currentUser) {
+            setSyncStatus('로컬 저장 모드', false);
+            return;
+          }
+
+          tasksColRef = collection(db, 'artifacts', appId, 'public', 'data', 'tasks');
+
+          unsubscribeTasks = onSnapshot(
+            tasksColRef,
+            async (snapshot) => {
+              setSyncStatus('실시간 동기화 중', true);
+              if (snapshot.empty && !isInitialSeeded) {
+                isInitialSeeded = true;
+                const seeds = getSeedAcademicTasks();
+                tasks = seeds;
+                renderCalendar();
+                for (const seed of seeds) {
+                  await saveTaskToCloud(seed);
+                }
+                return;
+              }
+              isInitialSeeded = true;
+              const loaded = [];
+              snapshot.forEach((docSnap) => {
+                loaded.push(docSnap.data());
+              });
+              tasks = loaded;
+              saveTasksLocal();
+              renderCalendar();
+            },
+            (error) => {
+              console.error('실시간 동기화 오류:', error);
+              setSyncStatus('동기화 오류 (로컬 모드)', false);
+            }
+          );
+        } catch (err) {
+          console.error('클라우드 초기화 오류:', err);
+          setSyncStatus('로컬 저장 모드', false);
+          renderCalendar();
+        }
+      }
+
+      function formatIso(year, month, day) {
+        return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      }
+
+      function parseIsoToUtc(iso) {
+        const [y, m, d] = iso.split('-').map(Number);
+        return Date.UTC(y, m - 1, d);
+      }
+
+      function getDeptById(deptId) {
+        return DEPARTMENTS.find((d) => d.id === Number(deptId)) || DEPARTMENTS[0];
+      }
+
+      function initDepartmentsUI() {
+        if (!deptListEl) return;
+        deptListEl.innerHTML = '';
+        if (taskDeptSelectEl) taskDeptSelectEl.innerHTML = '';
+
+        DEPARTMENTS.forEach((dept) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.deptId = String(dept.id);
+          btn.className = 'dept-btn w-full text-left px-3 py-2 rounded-lg border border-sky-200 transition text-sm font-medium text-gray-900 flex items-center gap-2';
+          btn.style.backgroundColor = 'rgba(255, 255, 255, 0.7)';
+          btn.innerHTML = `<span class="inline-block w-3 h-3 rounded-sm shrink-0" style="background:${dept.rgba}; border:1px solid rgba(0,0,0,0.15);"></span><span class="truncate">${dept.name}</span>`;
+          btn.addEventListener('click', () => {
+            if (selectedDeptIds.has(dept.id)) {
+              selectedDeptIds.delete(dept.id);
+            } else {
+              selectedDeptIds.add(dept.id);
+            }
+            syncDeptButtons();
+            renderCalendar();
+          });
+          deptListEl.appendChild(btn);
+
+          if (taskDeptSelectEl) {
+            const opt = document.createElement('option');
+            opt.value = String(dept.id);
+            opt.textContent = dept.name;
+            taskDeptSelectEl.appendChild(opt);
+          }
+        });
+
+        if (clearFilterBtn) {
+          clearFilterBtn.addEventListener('click', () => {
+            selectedDeptIds.clear();
+            syncDeptButtons();
+            renderCalendar();
+          });
+        }
+        if (prevMonthBtn) {
+          prevMonthBtn.addEventListener('click', () => {
+            if (currentYear === MIN_MONTH.year && currentMonth === MIN_MONTH.month) return;
+            currentMonth--;
+            if (currentMonth < 1) {
+              currentMonth = 12;
+              currentYear--;
+            }
+            renderCalendar();
+          });
+        }
+        if (nextMonthBtn) {
+          nextMonthBtn.addEventListener('click', () => {
+            if (currentYear === MAX_MONTH.year && currentMonth === MAX_MONTH.month) return;
+            currentMonth++;
+            if (currentMonth > 12) {
+              currentMonth = 1;
+              currentYear++;
+            }
+            renderCalendar();
+          });
+        }
+        if (repeatToggleEl && repeatOptionsEl) {
+          repeatToggleEl.addEventListener('change', () => {
+            repeatOptionsEl.classList.toggle('hidden', !repeatToggleEl.checked);
+          });
+        }
+      }
+
+      function syncDeptButtons() {
+        if (!deptListEl) return;
+        const buttons = deptListEl.querySelectorAll('button[data-dept-id]');
+        buttons.forEach((btn) => {
+          const id = Number(btn.dataset.deptId);
+          const dept = getDeptById(id);
+          if (selectedDeptIds.has(id)) {
+            btn.style.backgroundColor = dept.rgba;
+            btn.style.borderColor = 'rgba(17, 24, 39, 0.35)';
+            btn.style.fontWeight = '700';
+          } else {
+            btn.style.backgroundColor = 'rgba(255, 255, 255, 0.7)';
+            btn.style.borderColor = '';
+            btn.style.fontWeight = '500';
+          }
+        });
+      }
+
+      function syncCompleteButtonUI() {
+        if (!toggleCompleteBtn) return;
+        if (editingTaskCompleted) {
+          toggleCompleteBtn.textContent = '✓ 업무 완료됨';
+          toggleCompleteBtn.className = 'w-full py-2 px-3 rounded-lg text-sm font-semibold border border-gray-300 bg-gray-200 text-gray-700 transition';
+        } else {
+          toggleCompleteBtn.textContent = '업무 완료 표시';
+          toggleCompleteBtn.className = 'w-full py-2 px-3 rounded-lg text-sm font-semibold border border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100 transition';
+        }
+      }
+
+      function openModal({ start, end, task = null }) {
+        if (!taskModalEl) return;
+        modalErrorEl.classList.add('hidden');
+        modalErrorEl.textContent = '';
+
+        if (task) {
+          editingTaskId = task.id;
+          editingTaskCompleted = !!task.completed;
+          modalTitleEl.textContent = '업무 수정';
+          taskDeptSelectEl.value = String(task.deptId);
+          taskStartInputEl.value = task.start;
+          taskEndInputEl.value = task.end;
+          taskTitleInputEl.value = task.title;
+          if (repeatSectionEl) repeatSectionEl.classList.add('hidden');
+          if (completeToggleWrapEl) completeToggleWrapEl.classList.remove('hidden');
+          if (deleteTaskBtn) deleteTaskBtn.classList.remove('hidden');
+          syncCompleteButtonUI();
+        } else {
+          editingTaskId = null;
+          editingTaskCompleted = false;
+          modalTitleEl.textContent = '새 업무 추가';
+          taskDeptSelectEl.value = selectedDeptIds.size === 1 ? String(Array.from(selectedDeptIds)[0]) : '1';
+          taskStartInputEl.value = start;
+          taskEndInputEl.value = end;
+          taskTitleInputEl.value = '';
+          if (repeatToggleEl) repeatToggleEl.checked = false;
+          if (repeatOptionsEl) repeatOptionsEl.classList.add('hidden');
+          if (repeatSectionEl) repeatSectionEl.classList.remove('hidden');
+          if (completeToggleWrapEl) completeToggleWrapEl.classList.add('hidden');
+          if (deleteTaskBtn) deleteTaskBtn.classList.add('hidden');
+        }
+
+        taskModalEl.classList.remove('hidden');
+        setTimeout(() => taskTitleInputEl && taskTitleInputEl.focus(), 50);
+      }
+
+      function closeModal() {
+        if (!taskModalEl) return;
+        taskModalEl.classList.add('hidden');
+        editingTaskId = null;
+        isDragging = false;
+        dragStartIso = null;
+        dragEndIso = null;
+      }
+
+      function renderCalendar() {
+        if (!weeksWrapEl || !monthLabelEl) return;
+        monthLabelEl.textContent = `${currentYear}년 ${currentMonth}월`;
+        if (prevMonthBtn) {
+          prevMonthBtn.disabled = currentYear === MIN_MONTH.year && currentMonth === MIN_MONTH.month;
+        }
+        if (nextMonthBtn) {
+          nextMonthBtn.disabled = currentYear === MAX_MONTH.year && currentMonth === MAX_MONTH.month;
+        }
+
+        const firstDay = new Date(Date.UTC(currentYear, currentMonth - 1, 1));
+        const lastDay = new Date(Date.UTC(currentYear, currentMonth, 0));
+        const startOffset = firstDay.getUTCDay();
+        const totalDays = lastDay.getUTCDate();
+        const totalCells = Math.ceil((startOffset + totalDays) / 7) * 7;
+        const weekCount = totalCells / 7;
+
+        const visibleTasks = selectedDeptIds.size === 0
+          ? tasks
+          : tasks.filter((t) => selectedDeptIds.has(Number(t.deptId)));
+
+        weeksWrapEl.innerHTML = '';
+        weeksWrapEl.style.gridTemplateRows = `repeat(${weekCount}, minmax(0, 1fr))`;
+
+        for (let w = 0; w < weekCount; w++) {
+          const weekRow = document.createElement('div');
+          weekRow.className = 'week-row relative grid grid-cols-7 border-b border-sky-200 min-h-0 overflow-hidden';
+
+          const weekDates = [];
+          for (let d = 0; d < 7; d++) {
+            const cellIndex = w * 7 + d;
+            const dateObj = new Date(Date.UTC(currentYear, currentMonth - 1, 1 - startOffset + cellIndex));
+            const y = dateObj.getUTCFullYear();
+            const m = dateObj.getUTCMonth() + 1;
+            const day = dateObj.getUTCDate();
+            const iso = formatIso(y, m, day);
+            weekDates.push({ iso, y, m, day, isCurrentMonth: m === currentMonth, dow: d });
+          }
+
+          const bgGrid = document.createElement('div');
+          bgGrid.className = 'absolute inset-0 grid grid-cols-7';
+          const datesLayer = document.createElement('div');
+          datesLayer.className = 'relative z-10 grid grid-cols-7 pointer-events-none col-span-7';
+          datesLayer.style.height = '22px';
+
+          weekDates.forEach((wd) => {
+            const cell = document.createElement('div');
+            cell.className = 'border-r border-sky-100 last:border-r-0 cursor-pointer hover:bg-sky-50/60 transition';
+            cell.dataset.iso = wd.iso;
+
+            cell.addEventListener('mousedown', () => {
+              isDragging = true;
+              dragStartIso = wd.iso;
+              dragEndIso = wd.iso;
+            });
+            cell.addEventListener('mouseenter', () => {
+              if (isDragging) dragEndIso = wd.iso;
+            });
+            cell.addEventListener('mouseup', () => {
+              if (!isDragging) return;
+              isDragging = false;
+              const s = parseIsoToUtc(dragStartIso) <= parseIsoToUtc(wd.iso) ? dragStartIso : wd.iso;
+              const e = parseIsoToUtc(dragStartIso) <= parseIsoToUtc(wd.iso) ? wd.iso : dragStartIso;
+              openModal({ start: s, end: e });
+            });
+            bgGrid.appendChild(cell);
+
+            const numWrap = document.createElement('div');
+            numWrap.className = 'px-1.5 pt-1 text-xs font-semibold leading-none';
+            if (!wd.isCurrentMonth) {
+              numWrap.classList.add('text-gray-400');
+            } else if (wd.dow === 0) {
+              numWrap.classList.add('text-red-500');
+            } else if (wd.dow === 6) {
+              numWrap.classList.add('text-blue-600');
+            } else {
+              numWrap.classList.add('text-gray-900');
+            }
+            numWrap.textContent = wd.day;
+            datesLayer.appendChild(numWrap);
+          });
+
+          weekRow.appendChild(bgGrid);
+          weekRow.appendChild(datesLayer);
+
+          const weekStartIso = weekDates[0].iso;
+          const weekEndIso = weekDates[6].iso;
+          const weekStartTs = parseIsoToUtc(weekStartIso);
+          const weekEndTs = parseIsoToUtc(weekEndIso);
+
+          const weekBars = visibleTasks
+            .filter((t) => parseIsoToUtc(t.end) >= weekStartTs && parseIsoToUtc(t.start) <= weekEndTs)
+            .map((t) => {
+              const sTs = Math.max(parseIsoToUtc(t.start), weekStartTs);
+              const eTs = Math.min(parseIsoToUtc(t.end), weekEndTs);
+              const startCol = Math.round((sTs - weekStartTs) / 86400000) + 1;
+              const endCol = Math.round((eTs - weekStartTs) / 86400000) + 2;
+              return { task: t, startCol, endCol, isStart: parseIsoToUtc(t.start) >= weekStartTs };
+            })
+            .sort((a, b) => a.startCol - b.startCol || (b.endCol - b.startCol) - (a.endCol - a.startCol));
+
+          const rowEndCols = [];
+          const tasksLayer = document.createElement('div');
+          tasksLayer.className = 'week-tasks-scroll absolute left-0 right-0 bottom-0 top-[22px] z-20 grid grid-cols-7 gap-y-0.5 px-0.5 pb-0.5 overflow-y-auto overflow-x-hidden';
+          tasksLayer.style.gridAutoRows = '17px';
+
+          weekBars.forEach((bar) => {
+            let rowIdx = rowEndCols.findIndex((endCol) => endCol <= bar.startCol);
+            if (rowIdx === -1) {
+              rowIdx = rowEndCols.length;
+              rowEndCols.push(bar.endCol);
+            } else {
+              rowEndCols[rowIdx] = bar.endCol;
+            }
+
+            const dept = getDeptById(bar.task.deptId);
+            const el = document.createElement('div');
+            el.style.gridColumn = `${bar.startCol} / ${bar.endCol}`;
+            el.style.gridRow = String(rowIdx + 1);
+            el.style.height = '17px';
+            el.style.lineHeight = '17px';
+            el.style.fontSize = '11px';
+            el.style.fontWeight = '500';
+            el.style.padding = '0 4px';
+            el.style.overflow = 'hidden';
+            el.style.whiteSpace = 'nowrap';
+            el.style.textOverflow = 'ellipsis';
+            el.style.cursor = 'pointer';
+            el.style.boxSizing = 'border-box';
+
+            if (bar.task.completed) {
+              el.style.backgroundColor = 'rgba(209, 213, 219, 0.55)';
+              el.style.color = '#6b7280';
+              el.style.textDecoration = 'line-through';
+            } else {
+              el.style.backgroundColor = dept.rgba;
+              el.style.color = '#111827';
+            }
+
+            if (bar.isStart && !bar.task.isAcademic && bar.task.deptId !== 10) {
+              el.style.borderLeft = '3px solid rgba(17, 24, 39, 0.45)';
+            }
+
+            el.textContent = bar.task.title;
+            el.title = `${dept.name}: ${bar.task.title}`;
+            el.addEventListener('click', (e) => {
+              e.stopPropagation();
+              openModal({ start: bar.task.start, end: bar.task.end, task: bar.task });
+            });
+            tasksLayer.appendChild(el);
+          });
+
+          weekRow.appendChild(tasksLayer);
+          weeksWrapEl.appendChild(weekRow);
+        }
+      }
+
+      if (taskFormEl) taskFormEl.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const deptId = Number(taskDeptSelectEl.value);
+        const start = taskStartInputEl.value;
+        const end = taskEndInputEl.value;
+        const title = taskTitleInputEl.value.trim();
+
+        if (!title) {
+          modalErrorEl.textContent = '업무명을 입력해 주세요.';
+          modalErrorEl.classList.remove('hidden');
+          return;
+        }
+        if (parseIsoToUtc(start) > parseIsoToUtc(end)) {
+          modalErrorEl.textContent = '종료일은 시작일보다 빠를 수 없습니다.';
+          modalErrorEl.classList.remove('hidden');
+          return;
+        }
+
+        if (editingTaskId) {
+          let updatedTask = null;
+          tasks = tasks.map((t) => {
+            if (t.id === editingTaskId) {
+              updatedTask = { ...t, deptId, start, end, title, completed: editingTaskCompleted, isAcademic: deptId === 10 };
+              return updatedTask;
+            }
+            return t;
+          });
+          if (updatedTask) {
+            await saveTaskToCloud(updatedTask);
+          }
+        } else if (repeatToggleEl && repeatToggleEl.checked) {
+          const checkedDows = Array.from(
+            repeatDowGroupEl.querySelectorAll('input[type="checkbox"]:checked')
+          ).map((cb) => Number(cb.value));
+
+          if (checkedDows.length === 0) {
+            modalErrorEl.textContent = '반복할 요일을 하나 이상 선택해 주세요.';
+            modalErrorEl.classList.remove('hidden');
+            return;
+          }
+
+          const endTs = parseIsoToUtc(end);
+          let cursorTs = parseIsoToUtc(start);
+          let addedCount = 0;
+          const newTasks = [];
+
+          while (cursorTs <= endTs) {
+            const d = new Date(cursorTs);
+            if (checkedDows.includes(d.getUTCDay())) {
+              const iso = formatIso(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+              const newTask = {
+                id: `task_${Date.now()}_${addedCount}_${Math.random().toString(36).slice(2, 7)}`,
+                deptId,
+                start: iso,
+                end: iso,
+                title,
+                completed: false,
+                isAcademic: deptId === 10
+              };
+              tasks.push(newTask);
+              newTasks.push(newTask);
+              addedCount++;
+            }
+            cursorTs += 86400000;
+          }
+
+          if (addedCount === 0) {
+            modalErrorEl.textContent = '선택한 기간 내에 해당 요일이 없습니다.';
+            modalErrorEl.classList.remove('hidden');
+            return;
+          }
+
+          for (const nt of newTasks) {
+            await saveTaskToCloud(nt);
+          }
+        } else {
+          const newTask = {
+            id: `task_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            deptId,
+            start,
+            end,
+            title,
+            completed: false,
+            isAcademic: deptId === 10
+          };
+          tasks.push(newTask);
+          await saveTaskToCloud(newTask);
+        }
+
+        closeModal();
+        renderCalendar();
+      });
+
+      if (toggleCompleteBtn) toggleCompleteBtn.addEventListener('click', () => {
+        editingTaskCompleted = !editingTaskCompleted;
+        syncCompleteButtonUI();
+      });
+
+      if (deleteTaskBtn) deleteTaskBtn.addEventListener('click', async () => {
+        if (!editingTaskId) return;
+        const targetId = editingTaskId;
+        tasks = tasks.filter((t) => t.id !== targetId);
+        await deleteTaskFromCloud(targetId);
+        closeModal();
+        renderCalendar();
+      });
+
+      if (cancelModalBtn) cancelModalBtn.addEventListener('click', closeModal);
+      if (closeModalBtn) closeModalBtn.addEventListener('click', closeModal);
+      if (taskModalEl) taskModalEl.addEventListener('click', (e) => {
+        if (e.target === taskModalEl) closeModal();
+      });
+
+      function boot() {
+        initDepartmentsUI();
+        syncDeptButtons();
+        renderCalendar();
+        initCloudSync();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot);
+      } else {
+        boot();
+      }
+    })();
+  </script>
+</body>
+</html>
